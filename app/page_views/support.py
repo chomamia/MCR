@@ -1,19 +1,28 @@
 import streamlit as st
-from utils import get_localized_string
+from components.ui import t, esc, initials, page_header, section_title, ICONS
+
+AUTHOR_NAME = "Trịnh Duy Nguyên"
+AUTHOR_EMAIL = "trinhduynguyen123@gmail.com"
+
 
 def show():
-    """
-    Display the "Information" page in the sidebar Setting.
+    """Support / contact page."""
+    page_header(t("support"), t("support_subtitle"), icon=ICONS["support"])
 
-    Behavior:
-        - Shows the application title and description.
-        - Displays current logged-in user information (username, id).
-    """
-    lang = st.session_state.get("lang", "en")
-    st.markdown(f"### 👤 {get_localized_string('user_information', lang)}")
-    st.markdown("---")
-    user_id = st.session_state.get("id", "Unknown")
-    user_name = st.session_state.get("username", f"User {user_id}")
-    st.markdown(get_localized_string("contact_author", lang))
-    st.write(f"**{get_localized_string('author_name', lang)}** Trịnh Duy Nguyên")
-    st.write(f"**{get_localized_string('author_email', lang)}** trinhduynguyen123@gmail.com")
+    col, _ = st.columns([1.2, 1])
+    with col:
+        with st.container(border=True, key="card_support"):
+            section_title(t("contact_title"), description=t("contact_author"))
+            st.markdown(
+                f"""<div class="mcr-contact">
+                        <div class="mcr-contact__avatar">{esc(initials(AUTHOR_NAME))}</div>
+                        <div>
+                            <div class="mcr-contact__name">{esc(AUTHOR_NAME)}</div>
+                            <div class="mcr-muted">{esc(t('author_role'))}</div>
+                            <a href="mailto:{esc(AUTHOR_EMAIL)}">{esc(AUTHOR_EMAIL)}</a>
+                        </div>
+                    </div>""",
+                unsafe_allow_html=True,
+            )
+            st.markdown("<div style='height:.8rem'></div>", unsafe_allow_html=True)
+            st.link_button(t("send_email"), f"mailto:{AUTHOR_EMAIL}", icon=":material/mail:", type="primary")

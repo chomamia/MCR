@@ -1,55 +1,49 @@
 import streamlit as st
-import pandas as pd
 from components.table_section import render_table_section
-from database.answer import get_answer_by_id
-from components.sidebar import render_sidebar
+from components.ui import t, page_header, stat_cards, section_title, ICONS
+from database.answer import get_answer_by_id, get_all_answers
 
 
-def create_answer_detail_data():
-    """
-    Create a sample DataFrame containing a list of questions and answers.
-    Returns:
-        pd.DataFrame: A DataFrame with 29 records, each containing the following columns:
-            - ID: A fixed identifier "MS0002".
-            - Question: Question titles in the format "Question 01" to "Question 29".
-            - Answer: Corresponding answers in the format "Answer 01" to "Answer 29".
-            - Description: A sample description, fixed as "Hi".
-            - Create Date: A fixed creation date "01-04-2024 09:00:00.000".
-            - Create Upload: A fixed upload date "01-04-2024 09:00:00.000".
-    """
-    return pd.DataFrame([{
-        "ID": "MS0002",
-        "Question": f"Question {i:02}",
-        "Answer": f"Answer {i:02}",
-        "Description": "Hi",
-        "Create Date": "01-04-2024 09:00:00.000",
-        "Create Upload": "01-04-2024 09:00:00.000"
-    } for i in range(1, 30)])
+def back_button(parent: str) -> None:
+    if st.button(t("back"), icon=":material/arrow_back:", type="tertiary", key=f"back_{parent}"):
+        st.query_params.clear()
+        st.query_params["page"] = parent
+        st.session_state["current_page"] = parent
+        st.rerun()
+
 
 def show(id: str):
-    """
-    Display a detailed view of a given file using Streamlit.
-
-    Args:
-        file_name (str): The name of the file to display details for.
-
-    Behavior:
-        - Renders a header and a separator line for the detail view.
-        - Provides a "Back" button to return to the "Answer" page by clearing and resetting query parameters.
-        - Generates sample answer detail data by calling `create_answer_detail_data()`.
-        - Displays the data using `render_table_section()`.
-
-    Note:
-        This function depends on Streamlit's session state and UI components.
-    """
-    selected_page  = render_sidebar()
-    st.markdown(f"### 📄 Answer > `{id}`")
-    st.markdown("---")
-    if st.button("⬅️ Back"):
-        st.query_params.clear()
-        st.query_params["page"] = "Answer"
-        st.session_state["current_page"] = "Answer"
-        st.rerun()
+    """Detail view of one answer key."""
     user_id = st.session_state["id"]
+    back_button("Answer")
+
+    answers = get_all_answers(user_id)
+    match = answers[answers["ID"] == id] if "ID" in answers.columns else answers.iloc[0:0]
+    if match.empty:
+        page_header(t("not_found_title"), t("not_found_desc"), icon=ICONS["answer"],
+                    breadcrumb=[t("answer_management"), id])
+        return
+    meta = match.iloc[0]
+
+    page_header(
+        meta.get("File Name") or id,
+        t("answer_detail_subtitle"),
+        icon=ICONS["answer"],
+        breadcrumb=[t("answer_management"), meta.get("File Name") or id],
+    )
+
     df = get_answer_by_id(id, user_id)
-    render_table_section(df)
+    stat_cards([
+        (t("stat_course"), meta.get("Course ID", "—"), "", "accent"),
+        (t("stat_test_form"), meta.get("Test Form Code", "—")),
+        (t("stat_questions"), len(df)),
+        (t("stat_created"), str(meta.get("Create Date", "—"))[:16]),
+    ])
+
+    with st.container(border=True, key="card_answer_detail"):
+        section_title(t("answer_key_table"), right=t("records_count", n=len(df)))
+        table = df[["Question", "Answer"]] if {"Question", "Answer"} <= set(df.columns) else df
+        render_table_section(
+            table.rename(columns={"Question": t("col_question"), "Answer": t("col_correct_answer")}),
+            height=min(560, 38 + 35 * max(len(table), 1)),
+        )

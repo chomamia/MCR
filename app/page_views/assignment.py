@@ -1,54 +1,37 @@
-import streamlit as st
 import pandas as pd
+import streamlit as st
 from components.upload_section import render_upload_assignment_section
 from components.table_section import render_table_section_assignment
+from components.ui import t, page_header, stat_cards, format_score, ICONS
 from database.assignment import get_all_assignments
-from utils import get_localized_string
-def create_assignment_data():
-    """
-    Create a sample DataFrame containing assignment records.
 
-    Returns:
-        pd.DataFrame: A DataFrame with 30 identical records, each containing the following columns:
-            - ID: A fixed identifier "MS0002".
-            - First Name: Student's first name, fixed as "Nguyen".
-            - Last Name: Student's last name, fixed as "Huu".
-            - Middle Name: Student's middle name, fixed as "Phuong".
-            - Studen ID: Student identifier, fixed as "000012".
-            - Course ID: Course identifier, fixed as "202022".
-            - Score: Student's score, fixed as 8.25.
-            - Create Date: A fixed creation date "01-04-2024 09:00:00.000".
-            - Create Upload: A fixed upload date "01-04-2024 09:00:00.000".
-    """
-    return pd.DataFrame([{
-        "ID": "MS0002",
-        "First Name": "Nguyen",
-        "Last Name": "Huu",
-        "Middle Name": "Phuong",
-        "Studen ID": "000012",
-        "Course ID": "202022",
-        "Score": 8.25,
-        "Create Date": "01-04-2024 09:00:00.000",
-        "Create Upload": "01-04-2024 09:00:00.000"
-    }] * 30)
+PASS_SCORE = 5.0
+
 
 def show():
-    """
-    Display the "Assignment Management" page using Streamlit.
-    Behavior:
-        - Displays the page title and a separator line.
-        - Renders the upload section for assignments using `render_upload_section("Assignment")`.
-        - Generates a sample dataset of assignments by calling `create_assignment_data()`.
-        - Displays the dataset in a table using `render_table_section_assignment()`.
-        - (Optional) Pagination can be added by enabling the commented-out `render_pagination()` call.
-    Note:
-        This function depends on Streamlit UI components and external helper functions 
-        `render_upload_section` and `render_table_section_assignment`.
-    """
-    lang = st.session_state.get("lang", "en")
-    st.markdown(f"### 📄 {get_localized_string('assignment_management', lang)}")
-    st.markdown("---")
-    render_upload_assignment_section(get_localized_string("assignment", lang))
-    user_id = st.session_state["id"]
-    df = get_all_assignments(user_id)
-    render_table_section_assignment(df)
+    """Answer-sheet management: upload scanned sheets, auto-grade, browse and export results."""
+    page_header(t("assignment_management"), t("assignment_subtitle"), icon=ICONS["assignment"])
+
+    stats_slot = st.empty()
+
+    with st.container(border=True, key="card_upload_assignment"):
+        render_upload_assignment_section()
+
+    # Read after the upload section so freshly graded sheets show up immediately.
+    df = get_all_assignments(st.session_state["id"])
+    if "Score" in df.columns:
+        df["Score"] = pd.to_numeric(df["Score"], errors="coerce").round(2)
+
+    scores = df["Score"].dropna() if "Score" in df.columns else pd.Series(dtype=float)
+    has_scores = not scores.empty
+    pass_rate = f"{(scores >= PASS_SCORE).mean() * 100:.0f}%" if has_scores else "—"
+    with stats_slot.container():
+        stat_cards([
+            (t("stat_sheets"), len(df), "", "accent"),
+            (t("stat_avg_score"), format_score(scores.mean()) if has_scores else "—", t("out_of_10")),
+            (t("stat_max_score"), format_score(scores.max()) if has_scores else "—", t("out_of_10"), "success"),
+            (t("stat_pass_rate"), pass_rate, t("pass_rule", score=int(PASS_SCORE))),
+        ])
+
+    with st.container(border=True, key="card_table_assignment"):
+        render_table_section_assignment(df)

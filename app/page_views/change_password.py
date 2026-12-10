@@ -1,36 +1,35 @@
 import streamlit as st
 from database.user import update_password
-from utils import get_localized_string
+from components.ui import t, page_header, section_title, ICONS
+
+
 def show():
-    """
-    Display the "Change Password" page.
+    """Change the signed-in user's password; signs the user out on success."""
+    page_header(t("change_password"), t("change_password_subtitle"), icon=ICONS["lock"])
 
-    Behavior:
-        - Provides input fields for old password, new password, and confirmation.
-        - Validates that new password and confirmation match.
-        - Shows a success or error message.
-    """
-    lang = st.session_state.get("lang", "en")
-    st.markdown(f"### 🔒 {get_localized_string('change_password', lang)}")
-    st.markdown("---")
+    col, _ = st.columns([1.1, 1])
+    with col:
+        with st.container(border=True, key="card_password"):
+            section_title(t("security_title"), description=t("password_hint"))
+            with st.form("change_password_form", border=False):
+                old_password = st.text_input(t("old_password"), type="password")
+                new_password = st.text_input(t("new_password"), type="password")
+                confirm_password = st.text_input(t("confirm_new_password"), type="password")
+                submitted = st.form_submit_button(
+                    t("update_password"), type="primary", icon=":material/lock_reset:", use_container_width=True
+                )
 
-    # Password input fields
-    old_password = st.text_input(get_localized_string("old_password", lang), type="password")
-    new_password = st.text_input(get_localized_string("new_password", lang), type="password")
-    confirm_password = st.text_input(get_localized_string("confirm_new_password", lang), type="password")
-
-    if st.button(get_localized_string("update_password", lang)):
-        if not old_password or not new_password or not confirm_password:
-            st.error(get_localized_string("fill_all_fields", lang))
-        elif new_password != confirm_password:
-            st.error(get_localized_string("password_not_match", lang))
-        elif new_password == old_password:
-            st.error(get_localized_string("password_same_as_old", lang))
-        else:
-            user_id = st.session_state.get("id")
-            if update_password(user_id, old_password, new_password):
-                st.success(get_localized_string("password_updated_success", lang))
-                from auth.streamlit_javascript import delete_jwt
-                delete_jwt()
-            else:
-                st.error(get_localized_string("password_update_failed", lang))
+            if submitted:
+                if not old_password or not new_password or not confirm_password:
+                    st.error(t("fill_all_fields"))
+                elif new_password != confirm_password:
+                    st.error(t("password_not_match"))
+                elif new_password == old_password:
+                    st.error(t("password_same_as_old"))
+                elif update_password(st.session_state.get("id"), old_password, new_password):
+                    # Shown on the login screen after the forced sign-out.
+                    st.session_state["auth_flash"] = t("password_updated_success")
+                    from auth.streamlit_javascript import delete_jwt
+                    delete_jwt()
+                else:
+                    st.error(t("password_update_failed"))
